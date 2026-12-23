@@ -1096,9 +1096,23 @@ function setImportBusy(isBusy: boolean) {
   if (textarea) textarea.disabled = isBusy;
 }
 
+let importInFlight = false;
+
+// Covers file/sample preparation as well as analysis, so imports cannot overlap.
+async function withImportLock(task: () => Promise<void>) {
+  if (importInFlight) return;
+  importInFlight = true;
+  setImportBusy(true);
+  try {
+    await task();
+  } finally {
+    importInFlight = false;
+    setImportBusy(false);
+  }
+}
+
 async function runImport(raw: string, name: string) {
   const status = document.getElementById('q2-import-status');
-  setImportBusy(true);
   if (status) { status.textContent = 'Analyzing…'; status.className = 'q2-import-status'; }
   try {
     const res = await fetch('/q2see/analyze', {
@@ -1137,8 +1151,6 @@ async function runImport(raw: string, name: string) {
       status.className = 'q2-import-status q2-import-status--err';
       status.textContent = err instanceof Error ? err.message : 'Import failed.';
     }
-  } finally {
-    setImportBusy(false);
   }
 }
 
@@ -1158,25 +1170,33 @@ function initImport() {
   fileInput?.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { if (textarea) textarea.value = String(reader.result || ''); runImport(textarea?.value || '', file.name); };
-    reader.readAsText(file);
+    withImportLock(async () => {
+      try {
+        const text = await file.text();
+        if (textarea) textarea.value = text;
+        await runImport(textarea?.value || '', file.name);
+      } catch {
+        const s = document.getElementById('q2-import-status'); if (s) { s.className = 'q2-import-status q2-import-status--err'; s.textContent = 'Could not read file.'; }
+      }
+    });
   });
 
   analyzeBtn?.addEventListener('click', () => {
     const raw = textarea?.value?.trim();
     if (!raw) { const s = document.getElementById('q2-import-status'); if (s) { s.className = 'q2-import-status q2-import-status--err'; s.textContent = 'Add a CSV or JSON export first — choose a file or paste rows below.'; } return; }
-    runImport(raw, 'pasted-export.csv');
+    withImportLock(() => runImport(raw, 'pasted-export.csv'));
   });
 
-  sampleBtn?.addEventListener('click', async () => {
-    try {
-      const text = await fetch('/q2see/sample-q2c-export.csv').then(r => r.text());
-      if (textarea) textarea.value = text;
-      runImport(text, 'sample-q2c-export.csv');
-    } catch {
-      const s = document.getElementById('q2-import-status'); if (s) { s.className = 'q2-import-status q2-import-status--err'; s.textContent = 'Could not load sample.'; }
-    }
+  sampleBtn?.addEventListener('click', () => {
+    withImportLock(async () => {
+      try {
+        const text = await fetch('/q2see/sample-q2c-export.csv').then(r => r.text());
+        if (textarea) textarea.value = text;
+        await runImport(text, 'sample-q2c-export.csv');
+      } catch {
+        const s = document.getElementById('q2-import-status'); if (s) { s.className = 'q2-import-status q2-import-status--err'; s.textContent = 'Could not load sample.'; }
+      }
+    });
   });
 }
 
