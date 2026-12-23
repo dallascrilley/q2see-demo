@@ -110,7 +110,8 @@ export function rowsToDataset(rows) {
   const renewals = [];
 
   rows.forEach((r, i) => {
-    const oppId = pick(r, 'opportunity_id', 'opp_id', 'opportunity', 'deal_id', 'id') || `OPP-${i + 1}`;
+    const sourceOppId = pick(r, 'opportunity_id', 'opp_id', 'opportunity', 'deal_id', 'id');
+    const oppId = sourceOppId || `OPP-${i + 1}`;
     const account = pick(r, 'account', 'account_name', 'customer', 'entity', 'company') || oppId;
     const arr = num(pick(r, 'arr', 'arr_usd', 'amount', 'acv', 'value'));
 
@@ -129,6 +130,7 @@ export function rowsToDataset(rows) {
       quotes.push({
         id: quoteId,
         opportunity_id: oppId,
+        ...(sourceOppId ? {} : { opportunity_id_inferred: true }),
         status: pick(r, 'quote_status') || 'Unknown',
         amount_usd: num(pick(r, 'quote_amount', 'quote_total', 'quote_arr')) || arr,
         currency: (pick(r, 'quote_currency') || 'USD').toUpperCase(),
@@ -418,13 +420,15 @@ export function analyze(raw, asOf) {
     inputFormat = 'csv';
   }
 
+  if (!Object.values(dataset).some((records) => records.length)) throw new Error('The dataset has no records.');
+
   const findings = detectFindings(dataset, asOf);
   const edges = buildEdges(dataset, findings);
   const opportunityIds = new Set(dataset.opportunities.map((opportunity) => opportunity.id));
   const quoteIds = new Set(dataset.quotes.map((quote) => quote.id));
   const contractIds = new Set(dataset.contracts.map((contract) => contract.id));
   const linkedEntities =
-    dataset.quotes.filter((quote) => opportunityIds.has(quote.opportunity_id)).length +
+    dataset.quotes.filter((quote) => !quote.opportunity_id_inferred && opportunityIds.has(quote.opportunity_id)).length +
     dataset.contracts.filter((contract) => contract.quote_id && quoteIds.has(contract.quote_id)).length +
     dataset.invoices.filter((invoice) => invoice.contract_id && contractIds.has(invoice.contract_id)).length +
     dataset.renewals.filter((renewal) => renewal.contract_id && contractIds.has(renewal.contract_id)).length;
