@@ -861,7 +861,8 @@ function renderFindingsRail() {
       const ke = e as KeyboardEvent;
       if (ke.key === 'Enter' || ke.key === ' ') {
         ke.preventDefault();
-        onClick();
+        // A held key repeats keydown; a button activates once per press.
+        if (!ke.repeat) onClick();
       }
     });
   });
