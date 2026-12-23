@@ -1102,12 +1102,18 @@ let importInFlight = false;
 async function withImportLock(task: () => Promise<void>) {
   if (importInFlight) return;
   importInFlight = true;
+  const focused = document.activeElement as HTMLElement | null;
   setImportBusy(true);
   try {
     await task();
   } finally {
     importInFlight = false;
     setImportBusy(false);
+    // Disabling a focused control drops keyboard focus to the page.
+    if (document.activeElement === document.body) {
+      const hidden = document.getElementById('q2-import-panel')?.classList.contains('hidden');
+      (hidden ? document.getElementById('q2-import-toggle') : focused)?.focus();
+    }
   }
 }
 

@@ -130,7 +130,7 @@ export function rowsToDataset(rows) {
       quotes.push({
         id: quoteId,
         opportunity_id: oppId,
-        ...(sourceOppId ? {} : { _synthetic_opp: true }),
+        ...(sourceOppId ? {} : { opportunity_id_inferred: true }),
         status: pick(r, 'quote_status') || 'Unknown',
         amount_usd: num(pick(r, 'quote_amount', 'quote_total', 'quote_arr')) || arr,
         currency: (pick(r, 'quote_currency') || 'USD').toUpperCase(),
@@ -420,18 +420,19 @@ export function analyze(raw, asOf) {
     inputFormat = 'csv';
   }
 
+  if (!Object.values(dataset).some((records) => records.length)) throw new Error('The dataset has no records.');
+
   const findings = detectFindings(dataset, asOf);
   const edges = buildEdges(dataset, findings);
   const opportunityIds = new Set(dataset.opportunities.map((opportunity) => opportunity.id));
   const quoteIds = new Set(dataset.quotes.map((quote) => quote.id));
   const contractIds = new Set(dataset.contracts.map((contract) => contract.id));
   const linkedEntities =
-    dataset.quotes.filter((quote) => !quote._synthetic_opp && opportunityIds.has(quote.opportunity_id)).length +
+    dataset.quotes.filter((quote) => !quote.opportunity_id_inferred && opportunityIds.has(quote.opportunity_id)).length +
     dataset.contracts.filter((contract) => contract.quote_id && quoteIds.has(contract.quote_id)).length +
     dataset.invoices.filter((invoice) => invoice.contract_id && contractIds.has(invoice.contract_id)).length +
     dataset.renewals.filter((renewal) => renewal.contract_id && contractIds.has(renewal.contract_id)).length;
-  const hasRecords = Object.values(dataset).some((records) => records.length > 0);
-  const inputHint = hasRecords && linkedEntities === 0 && findings.length === 0
+  const inputHint = linkedEntities === 0 && findings.length === 0
     ? {
       code: 'no-linked-entities',
       message: 'Records were parsed, but no quote-to-contract or contract-to-invoice links were found. For the orphaned-contract probe, include opportunity_id, quote_id, contract_id, contract_status, contract_executed_at, and leave invoice_id blank.',
@@ -440,14 +441,13 @@ export function analyze(raw, asOf) {
     : undefined;
 
   // Strip internal scratch fields before returning to the client.
-  const quotes = dataset.quotes.map(({ _synthetic_opp, ...rest }) => rest);
   const invoices = dataset.invoices.map(({ _due_at, _paid, ...rest }) => rest);
 
   return {
     source: 'uploaded',
     inputFormat,
     opportunities: dataset.opportunities,
-    quotes,
+    quotes: dataset.quotes,
     contracts: dataset.contracts,
     invoices,
     renewals: dataset.renewals,

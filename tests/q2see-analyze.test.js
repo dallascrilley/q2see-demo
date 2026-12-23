@@ -147,11 +147,13 @@ test('analyze does not count a fallback opportunity id as a source link', () => 
   const out = analyze('quote_id,quote_status\nQ-1,Unknown\n', AS_OF);
   assert.equal(out.stats.linkedEntities, 0);
   assert.equal(out.inputHint?.code, 'no-linked-entities');
-  assert.equal('_synthetic_opp' in out.quotes[0], false);
+  const { opportunities, quotes, contracts, invoices, renewals } = out;
+  const again = analyze(JSON.stringify({ opportunities, quotes, contracts, invoices, renewals }), AS_OF);
+  assert.equal(again.inputHint?.code, 'no-linked-entities');
 });
 
-test('analyze omits the input hint for an empty dataset', () => {
-  assert.equal(analyze('{"opportunities":[]}', AS_OF).inputHint, undefined);
+test('analyze rejects an empty dataset, as it does an empty CSV', () => {
+  for (const raw of ['{"opportunities":[]}', '[]']) assert.throws(() => analyze(raw, AS_OF), /no records/);
 });
 
 test('analyze accepts a canonical JSON dataset too', () => {
