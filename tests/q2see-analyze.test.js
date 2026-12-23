@@ -143,6 +143,17 @@ test('analyze preserves valid findings when a canonical dataset has no lifecycle
   assert.equal(out.inputHint, undefined);
 });
 
+test('analyze does not count a fallback opportunity id as a source link', () => {
+  const out = analyze('quote_id,quote_status\nQ-1,Unknown\n', AS_OF);
+  assert.equal(out.stats.linkedEntities, 0);
+  assert.equal(out.inputHint?.code, 'no-linked-entities');
+  assert.equal('_synthetic_opp' in out.quotes[0], false);
+});
+
+test('analyze omits the input hint for an empty dataset', () => {
+  assert.equal(analyze('{"opportunities":[]}', AS_OF).inputHint, undefined);
+});
+
 test('analyze accepts a canonical JSON dataset too', () => {
   const csvOut = analyze(sampleCsv, AS_OF);
   const jsonOut = analyze(JSON.stringify({
