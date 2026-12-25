@@ -35,6 +35,14 @@ pnpm build && npx wrangler pages dev dist   # http://localhost:8788
 
 `pnpm dev` is quicker, but it only serves the page with sample data. Uploads need the `wrangler` command.
 
+With that running, you can also call the endpoint directly:
+
+```bash
+jq -Rs '{raw: .}' public/q2see/sample-q2c-export.csv |
+  curl -s http://localhost:8788/q2see/analyze -H 'content-type: application/json' --data-binary @- |
+  jq '.findings[] | {type, account, severity}'
+```
+
 ## Limits
 
 - It checks one export at a time. It doesn't connect to Salesforce, HubSpot or Stripe.
