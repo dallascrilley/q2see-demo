@@ -15,13 +15,13 @@ Upload a CRM or billing export and see where deals broke between quote, contract
 | Renewal at risk | Nobody owns it, or it's flagged at risk |
 | Overdue invoice | It's past due and unpaid |
 
-The [sample export](public/q2see/sample-q2c-export.csv) has seven deals and one of each problem. Every finding names the account and the records involved, and suggests a fix.
+The [sample export](public/q2see/sample-q2c-export.csv) has eight deals and one of each problem. Every finding names the account and the records involved, and suggests a fix.
 
 ## How it works
 
 There's one endpoint, [`functions/q2see/analyze.js`](functions/q2see/analyze.js), running on Cloudflare Pages. It reads the file, maps common column names to its own fields, runs the six rules and returns the findings. There's no AI in it. The code doesn't store uploads.
 
-It expects one row per deal. If it can read the rows but can't link them, it tells you which columns are missing.
+It expects one row per deal. If it can read the rows but can't link any of them and finds no problems, it lists the columns it needs.
 
 ## Run it
 
@@ -47,6 +47,6 @@ jq -Rs '{raw: .}' public/q2see/sample-q2c-export.csv |
 
 - It checks one export at a time. It doesn't connect to Salesforce, HubSpot or Stripe.
 - It reports problems. It doesn't fix them.
-- "Overdue" is measured from the latest date in the file, not from today.
+- "Overdue" is measured from the latest invoice date, due date or contract start in the file, not from today.
 
 More detail is in [ARCHITECTURE.md](ARCHITECTURE.md). Built with AI coding agents, with my direction and review. MIT license.
